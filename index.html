@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- Fullscreen App Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Alphabet A-Z</title>
+    
+    <style>
+        /* --- Reset & Variables --- */
+        :root {
+            --bg-color: #f8fafc;
+            --box-bg: #ffffff;
+            --text-primary: #334155;
+            --text-secondary: #64748b;
+            --highlight-bg: #facc15; /* Yellow */
+            --highlight-border: #eab308;
+            --button-bg: #3b82f6; /* Blue */
+            --button-text: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center; 
+            justify-content: flex-start;
+            padding-top: 3vh;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* --- Main Container --- */
+        .container {
+            width: 96vw;
+            height: 87vh; 
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- Grid Layout --- */
+        .grid-container {
+            flex: 1; /* Take remaining space */
+            display: grid;
+            /* 6 columns works well for 26 items */
+            grid-template-columns: repeat(6, 1fr);
+            grid-template-rows: repeat(5, 1fr); /* 5 rows fixed */
+            gap: 1.5vh;
+            padding-bottom: 1vh;
+        }
+
+        .letter-box {
+            background-color: var(--box-bg);
+            border-radius: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: transform 0.1s, border-color 0.2s, background-color 0.2s;
+        }
+
+        .letter-box:active {
+            transform: scale(0.95);
+        }
+
+        /* Vertical Stacking Container */
+        .letter-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            line-height: 0.95; /* Tighter spacing between upper/lower */
+        }
+
+        .letter-upper {
+            font-size: 5.5vh; 
+            font-weight: 800;
+            color: var(--text-primary);
+            transition: color 0.2s;
+        }
+
+        .letter-lower {
+            font-size: 5.5vh;
+            font-weight: 600;
+            color: var(--text-secondary);
+            transition: color 0.2s;
+        }
+
+        /* --- Highlighting States --- */
+        
+        .highlight {
+            background-color: #fef3c7; 
+            border-color: var(--highlight-border);
+        }
+
+        .highlight .letter-upper,
+        .highlight .letter-lower {
+            color: #d97706; 
+            transform: scale(1.1);
+        }
+
+        /* --- Footer Button --- */
+        .footer {
+            height: 14vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .go-btn {
+            background-color: var(--button-bg);
+            color: var(--button-text);
+            font-size: 4vh;
+            font-weight: 800;
+            padding: 2vh 8vh;
+            border-radius: 50px;
+            box-shadow: 0 4px 10px rgba(59, 130, 246, 0.4);
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .go-btn:active {
+            transform: scale(0.95);
+            background-color: #2563eb;
+        }
+        
+        .go-btn.stop-mode {
+            background-color: #ef4444; 
+            box-shadow: 0 4px 10px rgba(239, 68, 68, 0.4);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="grid-container" id="grid">
+            <!-- JS will populate A-Z -->
+        </div>
+
+        <div class="footer">
+            <div class="go-btn" id="goBtn">GO</div>
+        </div>
+    </div>
+
+    <script>
+        // --- Data Generation ---
+        const alphabet = [];
+        for (let i = 65; i <= 90; i++) {
+            const letter = String.fromCharCode(i);
+            
+            // Pronunciation Logic
+            // 'a' reads as 'uh', 'A' reads as 'Capital A'. 'Ay' usually fixes it.
+            // 'i' reads as 'eye', which is correct.
+            let speakText = letter.toLowerCase();
+            
+            if (letter === 'I') speakText = "Eye"; // Explicit Eye ensures no "Capital" prefix
+
+            alphabet.push({
+                upper: letter,
+                lower: letter.toLowerCase(),
+                speak: speakText 
+            });
+        }
+
+        // --- Render Grid ---
+        const grid = document.getElementById('grid');
+        const boxElements = []; 
+
+        alphabet.forEach((item, index) => {
+            const box = document.createElement('div');
+            box.className = 'letter-box';
+            
+            // Stacked Layout
+            box.innerHTML = `
+                <div class="letter-stack">
+                    <span class="letter-upper">${item.upper}</span>
+                    <span class="letter-lower">${item.lower}</span>
+                </div>
+            `;
+            
+            box.onclick = () => playSingleLetter(index);
+            
+            grid.appendChild(box);
+            boxElements.push(box);
+        });
+
+        // --- Speech Logic ---
+        let isAutoPlaying = false;
+        let playIndex = 0;
+        let speechCancelled = false; 
+
+        function stopSpeech() {
+            speechCancelled = true;
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            // Clear all highlights
+            boxElements.forEach(el => el.classList.remove('highlight'));
+        }
+
+        function speakLetter(index, onComplete) {
+            if (!boxElements[index]) return;
+
+            const item = alphabet[index];
+            const el = boxElements[index];
+
+            const utterance = new SpeechSynthesisUtterance(item.speak);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.3; 
+
+            // Start Highlight
+            utterance.onstart = () => {
+                if (speechCancelled) return;
+                el.classList.add('highlight');
+            };
+
+            // End Highlight & Callback
+            utterance.onend = () => {
+                el.classList.remove('highlight');
+                if (speechCancelled) return;
+                if (onComplete) onComplete();
+            };
+
+            // Error Safety
+            utterance.onerror = () => {
+                el.classList.remove('highlight');
+                if (!speechCancelled && onComplete) onComplete();
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function playSingleLetter(index) {
+            if (isAutoPlaying) {
+                toggleAutoPlay(); // Stop global if running
+            } else {
+                stopSpeech(); // Stop currently playing single
+            }
+            
+            speechCancelled = false;
+            speakLetter(index, null);
+        }
+
+        // --- Auto Play Logic (GO Button) ---
+        const btn = document.getElementById('goBtn');
+
+        function toggleAutoPlay() {
+            if (isAutoPlaying) {
+                // Stop
+                isAutoPlaying = false;
+                stopSpeech();
+                btn.innerText = "GO";
+                btn.classList.remove('stop-mode');
+                playIndex = 0; 
+            } else {
+                // Start
+                isAutoPlaying = true;
+                speechCancelled = false;
+                btn.innerText = "STOP";
+                btn.classList.add('stop-mode');
+                playIndex = 0;
+                playNextInSequence();
+            }
+        }
+
+        function playNextInSequence() {
+            if (!isAutoPlaying) return;
+            
+            if (playIndex >= alphabet.length) {
+                toggleAutoPlay(); // Finished
+                return;
+            }
+
+            speakLetter(playIndex, () => {
+                playIndex++;
+                if (isAutoPlaying) {
+                    // Added 1000ms (1 second) delay before playing the next letter
+                    setTimeout(playNextInSequence, 1000);
+                }
+            });
+        }
+
+        btn.onclick = toggleAutoPlay;
+
+    </script>
+</body>
+</html>
